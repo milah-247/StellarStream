@@ -54,11 +54,17 @@ pub struct PermitArgs {
 
 #[contracttype]
 #[derive(Clone, Debug)]
+pub enum MigrationEvent {
+    Migrate,
+}
+
+#[contracttype]
+#[derive(Clone, Debug)]
 pub struct StreamMigratedEvent {
-    pub v2_stream_id: u64,
     pub v1_stream_id: u64,
-    pub caller: Address,
-    pub migrated_amount: i128,
+    pub v2_stream_id: u64,
+    pub sender: Address,
+    pub remaining_balance: i128,
     pub timestamp: u64,
 }
 

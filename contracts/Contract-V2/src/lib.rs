@@ -165,12 +165,12 @@ impl Contract {
         storage::update_stats(&env, remaining, &v1_stream.sender, &caller);
 
         env.events().publish(
-            (symbol_short!("migrated"), caller.clone()),
+            (symbol_short!("migrate"), caller.clone()),
             StreamMigratedEvent {
-                v2_stream_id,
                 v1_stream_id,
-                caller: caller.clone(),
-                migrated_amount: remaining,
+                v2_stream_id,
+                sender: v1_stream.sender.clone(),
+                remaining_balance: remaining,
                 timestamp: now,
             },
         );

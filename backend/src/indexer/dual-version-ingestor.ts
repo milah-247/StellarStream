@@ -26,10 +26,14 @@ const POLL_INTERVAL_MS = parseInt(process.env.POLL_INTERVAL_MS ?? "5000", 10);
 
 interface RawStreamPayload {
   stream_id?: unknown;
-  sender?:    unknown;
-  receiver?:  unknown;
-  amount?:    unknown;
-  token?:     unknown;
+  v1_stream_id?: unknown;
+  v2_stream_id?: unknown;
+  sender?: unknown;
+  receiver?: unknown;
+  amount?: unknown;
+  token?: unknown;
+  remaining_balance?: unknown;
+  migrated_amount?: unknown;
 }
 
 // ── Ingestor ──────────────────────────────────────────────────────────────────
@@ -137,32 +141,39 @@ export class DualVersionIngestor {
    */
   private async handleMigration(event: SorobanRpc.Api.EventResponse): Promise<void> {
     const payload = this.decodePayload(event);
-    if (!payload?.stream_id) return;
+    const v1StreamId = String(payload?.v1_stream_id ?? payload?.stream_id ?? "");
+    const v2StreamId = String(payload?.v2_stream_id ?? `${v1StreamId}-v2`);
 
-    const v1StreamId = String(payload.stream_id);
+    if (!v1StreamId) return;
+
+    const sender = String(payload?.sender ?? "");
+    const remaining = String(payload?.remaining_balance ?? payload?.migrated_amount ?? "0");
 
     await prisma.$transaction([
-      // Mark V1 record as migrated
       prisma.stream.updateMany({
         where:  { streamId: v1StreamId, legacy: true },
         data:   { migrated: true },
       }),
-      // Create V2 record
       prisma.stream.create({
         data: {
-          streamId:    `${v1StreamId}-v2`,
+          streamId:    v2StreamId,
           txHash:      event.txHash ?? event.id,
-          sender:      String(payload.sender   ?? ""),
-          receiver:    String(payload.receiver ?? ""),
-          tokenAddress: payload.token ? String(payload.token) : null,
-          amount:      String(payload.amount   ?? "0"),
+          sender:      sender,
+          receiver:    String(payload?.receiver ?? ""),
+          tokenAddress: payload?.token ? String(payload.token) : null,
+          amount:      remaining,
           legacy:      false,
           migrated:    false,
         },
       }),
     ]);
 
-    logger.info("[DualIngestor] Stream migrated V1→V2", { v1StreamId });
+    logger.info("[DualIngestor] Stream migrated V1→V2", {
+      v1StreamId,
+      v2StreamId,
+      sender,
+      remaining,
+    });
   }
 
   // ── Helpers ─────────────────────────────────────────────────────────────────
